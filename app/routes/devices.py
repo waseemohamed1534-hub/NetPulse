@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.models import AlertResponse, DeviceCreate, DeviceResponse, StatusUpdate
 from app.services.device_service import (
@@ -8,7 +8,11 @@ from app.services.device_service import (
 )
 
 
-def create_devices_router(device_service: DeviceService) -> APIRouter:
+def get_device_service(request: Request) -> DeviceService:
+    return request.app.state.device_service
+
+
+def create_devices_router() -> APIRouter:
     router = APIRouter()
 
     @router.post(
@@ -17,7 +21,9 @@ def create_devices_router(device_service: DeviceService) -> APIRouter:
         status_code=status.HTTP_201_CREATED,
         responses={409: {"description": "A device with this ID already exists."}},
     )
-    def register_device(device: DeviceCreate) -> DeviceResponse:
+    def register_device(
+        device: DeviceCreate, device_service: DeviceService = Depends(get_device_service)
+    ) -> DeviceResponse:
         try:
             return device_service.register(device)
         except DeviceAlreadyExistsError as error:
@@ -27,7 +33,9 @@ def create_devices_router(device_service: DeviceService) -> APIRouter:
             ) from error
 
     @router.get("/devices", response_model=list[DeviceResponse])
-    def list_devices() -> list[DeviceResponse]:
+    def list_devices(
+        device_service: DeviceService = Depends(get_device_service),
+    ) -> list[DeviceResponse]:
         return device_service.list()
 
     @router.get(
@@ -35,7 +43,9 @@ def create_devices_router(device_service: DeviceService) -> APIRouter:
         response_model=DeviceResponse,
         responses={404: {"description": "Device was not found."}},
     )
-    def get_device(device_id: str) -> DeviceResponse:
+    def get_device(
+        device_id: str, device_service: DeviceService = Depends(get_device_service)
+    ) -> DeviceResponse:
         try:
             return device_service.get(device_id)
         except DeviceNotFoundError as error:
@@ -49,7 +59,11 @@ def create_devices_router(device_service: DeviceService) -> APIRouter:
         response_model=DeviceResponse,
         responses={404: {"description": "Device was not found."}},
     )
-    def update_device_status(device_id: str, update: StatusUpdate) -> DeviceResponse:
+    def update_device_status(
+        device_id: str,
+        update: StatusUpdate,
+        device_service: DeviceService = Depends(get_device_service),
+    ) -> DeviceResponse:
         try:
             return device_service.update_status(device_id, update.status)
         except DeviceNotFoundError as error:
@@ -59,7 +73,9 @@ def create_devices_router(device_service: DeviceService) -> APIRouter:
             ) from error
 
     @router.get("/alerts", response_model=list[AlertResponse])
-    def list_alerts() -> list[AlertResponse]:
+    def list_alerts(
+        device_service: DeviceService = Depends(get_device_service),
+    ) -> list[AlertResponse]:
         return device_service.list_alerts()
 
     return router
