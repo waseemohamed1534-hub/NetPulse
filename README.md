@@ -1,7 +1,7 @@
 # NetPulse
 
 NetPulse is a modular FastAPI device-monitoring exercise. It does not ping real
-devices. It supports in-memory storage and MongoDB document storage.
+devices. It supports in-memory, MongoDB, and MySQL storage.
 
 ## Setup
 
@@ -29,6 +29,34 @@ Use an authorized local server or Atlas cluster; do not commit `.env` or
 share a URI containing credentials. To use memory explicitly, set
 `STORAGE_BACKEND=memory`. `STORAGE_BACKEND=mongodb` never falls back to memory
 if MongoDB is unavailable: startup reports the connection error instead.
+
+### MySQL and Alembic
+
+Start a MySQL server and create a database and a dedicated user with permission
+to create and modify tables. In `.env`, set `STORAGE_BACKEND=mysql` and configure
+`MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DB`, `MYSQL_USER`, and `MYSQL_PASSWORD`.
+Alternatively, set `DATABASE_URL` to a `mysql+pymysql://...` URL; it takes
+precedence over the individual settings. Keep credentials private and never
+commit `.env`. MongoDB and MySQL are independent: switching backends does not
+migrate data.
+
+Apply and inspect the migrations from the project root:
+
+```bash
+alembic upgrade head
+alembic current
+alembic history
+alembic check
+```
+
+The first revision creates `devices` and `alerts`; the second adds nullable
+`location`. To test the second revision on a **disposable test database**, run
+`alembic downgrade -1` followed by `alembic upgrade head`. Downgrading removes
+the location column and its data; do not do this on a database with valuable
+data without a backup. Future schema changes can be generated with
+`alembic revision --autogenerate -m "description"` and should be reviewed
+before applying. You can inspect the tables with
+`mysql -u netpulse_user -p netpulse_db -e 'SHOW TABLES;'`.
 
 Start the app:
 
@@ -95,6 +123,18 @@ Real-database tests create randomly named `netpulse_test_...` databases and
 delete only those databases after each test. The test user needs permission to
 create collections, indexes, and drop those test databases.
 
+MySQL tests are also optional by default. Create a separate empty test database,
+grant the configured user access, and apply migrations to it before testing:
+
+```bash
+MYSQL_DB=netpulse_test alembic upgrade head
+NETPULSE_TEST_MYSQL_DB=netpulse_test python -m pytest -q
+```
+
+Do not set `DATABASE_URL` for these commands, since it overrides `MYSQL_DB`.
+Tests use unique device IDs and clean up only their own rows; they refuse to
+use the configured application database.
+
 ## Architecture
 
 The routes handle HTTP and translate domain errors; the service applies the
@@ -103,4 +143,5 @@ through the repository; and the repository owns storage access. Both
 `InMemoryDeviceRepository` and `MongoDeviceRepository` implement the same
 repository contract, so business rules and HTTP endpoints work with either
 backend. MongoDB stores devices and alerts in separate indexed collections.
+The MySQL repository uses SQLAlchemy sessions and Alembic manages its schema.
 The app is one deployable modular monolith, not a distributed system.
