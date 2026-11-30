@@ -1,0 +1,11 @@
+.container { max-width: 960px; margin: 0 auto; padding: 1.5rem; text-align: left; }
+header { display: flex; align-items: center; gap: 1rem; }
+.form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.form input, .form select { padding: 0.4rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { border-bottom: 1px solid #8884; padding: 0.4rem; text-align: left; }
+.error { color: #b00020; }
+.badge { padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.85rem; color: #fff; }
+.badge-loading { background: #888; }
+.badge-ok { background: #2e7d32; }
+.badge-down { background: #b00020; }
